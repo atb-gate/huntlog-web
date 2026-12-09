@@ -265,8 +265,9 @@ function drawMembers(){
     const show = m.active && m.lat!=null && m.lon!=null;
     let L_ = memberLayers[id];
     if (!show){ if (L_){ map.removeLayer(L_.m); L_.line && map.removeLayer(L_.line); delete memberLayers[id]; } if (trackSubs[id]){ trackSubs[id].u(); delete trackSubs[id]; } continue; }
-    const col = ROLE_COLOR[m.role] || ROLE_COLOR.hunter, ll=[m.lat,m.lon];
-    const label = esc(m.name||t("noName"));
+    const silent = m.t ? Math.floor((Date.now()-m.t)/60000) : 0;
+    const col = silent>=5 ? "#9a9a9a" : (ROLE_COLOR[m.role] || ROLE_COLOR.hunter), ll=[m.lat,m.lon];
+    const label = esc(m.name||t("noName")) + (silent>=5 ? " · " + (silent>=60 ? Math.floor(silent/60)+"h" : silent+"m") : "");
     if (!L_){ L_ = memberLayers[id] = { m: L.circleMarker(ll, { radius:8, color:"#fff", weight:2, fillColor:col, fillOpacity:1 }).bindTooltip(label, { permanent:true, direction:"top", offset:[0,-8], className:"lbl" }).addTo(map) }; }
     else { L_.m.setLatLng(ll).setStyle({ fillColor:col }); L_.m.setTooltipContent(label); }
     if (m.share && (!trackSubs[id] || trackSubs[id].since!==since)){
@@ -390,6 +391,8 @@ $("chatForm").onsubmit = async e => {
   const m = { uid, name: st.name||t("noName"), text, t: Date.now() }; if (myPos){ m.lat=myPos[0]; m.lon=myPos[1]; }
   $("inMsg").value = ""; try { await addDoc(collection(db,"collectives",st.cid,"chat"), m); } catch(err){ toast(err.message); }
 };
+
+setInterval(() => { if (Object.keys(members).length) drawMembers(); }, 60000);
 
 // ---------- start ----------
 applyTexts(); updateUi();

@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>ATB Hunt Log</title>
+<meta name="theme-color" content="#16301F">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Hunt Log">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link href="https://fonts.googleapis.com/css2?family=Roboto+Condensed:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root { --forest:#16301F; --dark:#0E2216; --blaze:#FF6A13; --beater:#3FA2FF; --khaki:#C2B48B; --ink:#EAF0EB;
+          --st: env(safe-area-inset-top); --sb: env(safe-area-inset-bottom); }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { margin:0; height:100%; background:var(--dark); color:var(--ink);
+    font:16px/1.35 "Roboto Condensed", system-ui, -apple-system, sans-serif; overflow:hidden; }
+  button { font:inherit; border:0; border-radius:12px; padding:12px 16px; background:var(--forest); color:var(--ink);
+    font-weight:700; min-height:46px; cursor:pointer; }
+  button.blaze { background:var(--blaze); color:#1b1208; }
+  button.ghost { background:transparent; border:1.5px solid #3c5a45; }
+  input, select { font:inherit; font-size:17px; width:100%; padding:12px; border-radius:10px; border:1.5px solid #3c5a45;
+    background:#0b1a11; color:var(--ink); }
+  #map { position:absolute; inset:0; background:#203a28; }
+  .screen { position:absolute; inset:0; padding:calc(var(--st) + 20px) 20px calc(var(--sb) + 20px); overflow:auto;
+    background:var(--dark); z-index:1000; display:none; }
+  .screen.on { display:block; }
+  .screen h1 { font-size:30px; margin:6px 0 4px; } .screen h1 b { color:var(--blaze); }
+  .screen p.sub { color:#9fb3a4; margin:0 0 18px; }
+  .field { margin:14px 0; } .field label { display:block; color:var(--khaki); margin-bottom:6px; font-weight:600; }
+  .roles { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .roles button.sel { outline:3px solid var(--blaze); }
+  .note { background:#132a1b; border-left:4px solid var(--blaze); padding:10px 12px; border-radius:8px; color:#c9d6cb; font-size:14px; }
+  /* map UI */
+  #top { position:absolute; top:calc(var(--st) + 10px); left:10px; right:10px; z-index:900; display:flex; gap:8px; align-items:flex-start; pointer-events:none; }
+  #status { background:rgba(14,34,22,.92); padding:8px 12px; border-radius:10px; font-weight:600; pointer-events:auto; max-width:70%; }
+  #status small { display:block; color:var(--khaki); font-weight:400; }
+  #side { position:absolute; right:10px; top:calc(var(--st) + 80px); z-index:900; display:flex; flex-direction:column; gap:8px; }
+  #side button { width:108px; padding:10px 6px; font-size:15px; background:rgba(14,34,22,.92); }
+  #bar { position:absolute; left:0; right:0; bottom:0; z-index:900; background:var(--forest); display:grid;
+    grid-template-columns:repeat(4,1fr); padding:6px 6px calc(var(--sb) + 6px); gap:6px; }
+  #bar button { background:transparent; font-size:15px; padding:10px 2px; }
+  #bar button.hl { color:var(--blaze); }
+  #huntBtn { position:absolute; left:16px; bottom:calc(var(--sb) + 86px); z-index:900; width:74px; height:74px; border-radius:50%;
+    background:var(--blaze); display:flex; align-items:center; justify-content:center; box-shadow:0 6px 16px rgba(0,0,0,.45); padding:0; }
+  #toast { position:absolute; left:50%; transform:translateX(-50%); bottom:calc(var(--sb) + 170px); z-index:2000; background:#0b1a11;
+    border:1px solid #3c5a45; padding:10px 14px; border-radius:10px; display:none; max-width:86%; text-align:center; }
+  .sheet { position:absolute; left:0; right:0; bottom:0; z-index:1500; background:var(--dark); border-radius:18px 18px 0 0;
+    padding:16px 16px calc(var(--sb) + 16px); max-height:82%; overflow:auto; display:none; box-shadow:0 -8px 30px rgba(0,0,0,.5); }
+  .sheet.on { display:block; }
+  .sheet h2 { margin:0 0 12px; font-size:22px; }
+  .sheet .row { display:grid; gap:10px; margin-top:10px; }
+  .lbl { background:rgba(14,34,22,.9); color:#fff; border:0; border-radius:6px; padding:1px 6px; font-weight:700; box-shadow:none; }
+  .lbl:before { display:none; }
+  #chat { display:flex; flex-direction:column; height:100%; }
+  #chatList { flex:1; overflow:auto; padding:8px 0; }
+  .msg { margin:6px 0; padding:8px 10px; border-radius:10px; background:#132a1b; max-width:86%; }
+  .msg.me { margin-left:auto; background:#24452f; }
+  .msg b { color:var(--khaki); font-size:13px; display:block; }
+  .msg img { max-width:100%; border-radius:8px; margin-top:6px; display:block; }
+  .msg .geo { color:var(--blaze); font-size:13px; text-decoration:underline; }
+  #chatForm { display:flex; gap:8px; }
+  #chatForm input { flex:1; }
+  .badge { color:var(--blaze); }
+</style>
+</head>
+<body>
+<div id="map"></div>
+
+<div id="top"><div id="status">ATB Hunt Log<small id="status2"></small></div></div>
+<div id="side">
+  <button id="bMe">◎ <span data-t="me"></span></button>
+  <button id="bLayer" data-t="layerSat"></button>
+  <button id="bWake" data-t="wakeOff"></button>
+</div>
+<button id="huntBtn" aria-label="hunt">
+  <svg width="44" height="44" viewBox="0 0 44 44"><circle cx="22" cy="22" r="12" fill="none" stroke="#16301F" stroke-width="4"/><circle cx="22" cy="22" r="3.5" fill="#16301F"/><path d="M22 2v10M22 32v10M2 22h10M32 22h10" stroke="#16301F" stroke-width="4" stroke-linecap="round"/></svg>
+</button>
+<div id="bar">
+  <button id="bGroup" data-t="group"></button>
+  <button id="bHunt" data-t="startHunt"></button>
+  <button id="bChat" data-t="chat"></button>
+  <button id="bProfile" data-t="profile"></button>
+</div>
+<div id="toast"></div>
+
+<!-- first start / profile -->
+<div class="screen" id="scrProfile">
+  <h1>ATB <b>Hunt Log</b></h1>
+  <p class="sub" data-t="webSub"></p>
+  <div class="field"><label data-t="lang"></label>
+    <select id="inLang"><option value="en">English</option><option value="lv">Latviešu</option><option value="ru">Русский</option></select></div>
+  <div class="field"><label data-t="name"></label><input id="inName" maxlength="30" autocomplete="name"></div>
+  <div class="field"><label data-t="role"></label>
+    <div class="roles"><button id="rHunter" data-t="hunter"></button><button id="rBeater" data-t="beater"></button></div></div>
+  <div class="field"><label><input type="checkbox" id="inShare" style="width:auto"> <span data-t="share"></span></label></div>
+  <div class="note" data-t="iphoneNote"></div>
+  <div class="field"><button class="blaze" id="bSaveProfile" style="width:100%" data-t="save"></button></div>
+</div>
+
+<!-- join -->
+<div class="sheet" id="shJoin">
+  <h2 data-t="joinTitle"></h2>
+  <p class="sub" style="color:#9fb3a4" data-t="joinHint"></p>
+  <input id="inCode" maxlength="8" placeholder="ABC123" style="text-transform:uppercase;letter-spacing:4px;font-size:24px;text-align:center" autocapitalize="characters" autocomplete="off">
+  <div class="row"><button class="blaze" id="bJoin" data-t="join"></button><button class="ghost" data-close data-t="close"></button></div>
+</div>
+
+<!-- group info -->
+<div class="sheet" id="shGroup">
+  <h2 id="grpName"></h2>
+  <div id="grpMembers" style="color:#c9d6cb"></div>
+  <div class="row"><button class="ghost" id="bOtherCode" data-t="otherCode"></button><button class="ghost" id="bLeave" data-t="leave"></button><button class="ghost" data-close data-t="close"></button></div>
+</div>
+
+<!-- hunt running -->
+<div class="sheet" id="shHunt">
+  <h2 data-t="huntOn"></h2>
+  <p id="huntInfo" style="color:#c9d6cb"></p>
+  <div class="row"><button class="blaze" id="bEnd" data-t="endHunt"></button><button class="ghost" data-close data-t="close"></button></div>
+</div>
+
+<!-- chat -->
+<div class="sheet" id="shChat" style="height:82%">
+  <div id="chat">
+    <div style="display:flex;justify-content:space-between;align-items:center"><h2 data-t="chat" style="margin:0"></h2><button class="ghost" data-close data-t="close" style="min-height:38px;padding:6px 12px"></button></div>
+    <div id="chatList"></div>
+    <form id="chatForm"><input id="inMsg" autocomplete="off"><button class="blaze" data-t="send"></button></form>
+  </div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import { initializeFirestore, persistentLocalCache, doc, getDoc, setDoc, addDoc, collection, onSnapshot, query, where, orderBy, limitToLast, runTransaction, deleteDoc }
+  from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+
+const FB = { apiKey: "AIzaSyBkO2eGq6ukX8I7j8ukPIDrs2WhFRKZVUA", authDomain: "atb-hunt-log.firebaseapp.com", projectId: "atb-hunt-log", appId: "1:4604595579:web:b2c65b9bf7fba5996d81de" };
+const app = initializeApp(FB);
+const auth = getAuth(app);
+let db; try { db = initializeFirestore(app, { localCache: persistentLocalCache() }); } catch (e) { db = initializeFirestore(app, {}); }
+
+// ---------- texts ----------
+const T = {
+ en:{me:"Me",layerSat:"Satellite",layerMap:"Map",wakeOff:"Screen: auto",wakeOn:"Screen: on",group:"Group",startHunt:"Start hunt",huntRunning:"Hunt on",endHunt:"End hunt",chat:"Chat",profile:"Profile",
+  webSub:"Web version for iPhone. Works together with the Android app.",lang:"Language",name:"Your name (others see it)",role:"Role",hunter:"Hunter",beater:"Beater",share:"Share my track with the group",
+  iphoneNote:"iPhone: the track is recorded while the screen is on. Turn on “Screen: on” during the hunt and keep the phone unlocked (e.g. in a chest pocket).",save:"Save",
+  joinTitle:"Join a hunt",joinHint:"Enter the code that the organiser shows in the Android app.",join:"Join",close:"Close",otherCode:"Other code",leave:"Leave group",
+  huntOn:"Hunt is running",organiser:"Organiser",youOrganiser:"You started this hunt — only you can end it.",onlyOrg:"Only the organiser can end the hunt. It ends by itself at 24:00.",
+  send:"Send",noGroup:"No group",joined:"Joined",badCode:"Code not found",needGroup:"First join a hunt with a code",started:"Hunt started — the track is being recorded",ended:"The hunt has ended",
+  noGps:"Allow location for Safari: Settings → Privacy → Location Services → Safari Websites → While Using",members:"Members",active:"on the hunt",wakeNo:"This iPhone cannot keep the screen on — update iOS",
+  addHome:"Tip: Share → “Add to Home Screen” to open it like an app.",onMap:"On the map",noName:"No name"},
+ ru:{me:"Я",layerSat:"Спутник",layerMap:"Схема",wakeOff:"Экран: авто",wakeOn:"Экран: вкл",group:"Группа",startHunt:"Начать охоту",huntRunning:"Идёт охота",endHunt:"Закончить охоту",chat:"Чат",profile:"Профиль",
+  webSub:"Веб-версия для iPhone. Работает вместе с приложением для Android.",lang:"Язык",name:"Ваше имя (видят другие)",role:"Роль",hunter:"Охотник",beater:"Загонщик",share:"Показывать мой трек группе",
+  iphoneNote:"iPhone: трек пишется, пока экран включён. Во время охоты включите «Экран: вкл» и не блокируйте телефон (например, в нагрудном кармане).",save:"Сохранить",
+  joinTitle:"Присоединиться к охоте",joinHint:"Введите код, который организатор видит в приложении на Android.",join:"Присоединиться",close:"Закрыть",otherCode:"Другой код",leave:"Выйти из группы",
+  huntOn:"Идёт охота",organiser:"Организатор",youOrganiser:"Вы начали эту охоту — закончить её можете только вы.",onlyOrg:"Закончить охоту может только организатор. В 24:00 она закончится сама.",
+  send:"Отпр.",noGroup:"Без группы",joined:"Вы в группе",badCode:"Код не найден",needGroup:"Сначала присоединитесь к охоте по коду",started:"Охота началась — трек пишется",ended:"Охота завершена",
+  noGps:"Разрешите геолокацию для Safari: Настройки → Конфиденциальность → Службы геолокации → Сайты Safari → При использовании",members:"Участники",active:"на охоте",wakeNo:"Этот iPhone не умеет держать экран включённым — обновите iOS",
+  addHome:"Совет: Поделиться → «На экран Домой», чтобы открывать как приложение.",onMap:"На карте",noName:"Без имени"},
+ lv:{me:"Es",layerSat:"Satelīts",layerMap:"Karte",wakeOff:"Ekrāns: auto",wakeOn:"Ekrāns: iesl.",group:"Grupa",startHunt:"Sākt medības",huntRunning:"Notiek medības",endHunt:"Beigt medības",chat:"Čats",profile:"Profils",
+  webSub:"Tīmekļa versija iPhone. Darbojas kopā ar Android lietotni.",lang:"Valoda",name:"Jūsu vārds (redz citi)",role:"Loma",hunter:"Mednieks",beater:"Dzinējs",share:"Rādīt manu treku grupai",
+  iphoneNote:"iPhone: treks tiek ierakstīts, kamēr ekrāns ir ieslēgts. Medību laikā ieslēdziet “Ekrāns: iesl.” un nebloķējiet tālruni.",save:"Saglabāt",
+  joinTitle:"Pievienoties medībām",joinHint:"Ievadiet kodu, ko organizators redz Android lietotnē.",join:"Pievienoties",close:"Aizvērt",otherCode:"Cits kods",leave:"Iziet no grupas",
+  huntOn:"Notiek medības",organiser:"Organizators",youOrganiser:"Jūs sākāt šīs medības — beigt tās varat tikai jūs.",onlyOrg:"Beigt medības var tikai organizators. Plkst. 24:00 tās beigsies pašas.",
+  send:"Sūtīt",noGroup:"Bez grupas",joined:"Jūs esat grupā",badCode:"Kods nav atrasts",needGroup:"Vispirms pievienojieties medībām ar kodu",started:"Medības sākušās — treks tiek ierakstīts",ended:"Medības beigušās",
+  noGps:"Atļaujiet atrašanās vietu Safari: Iestatījumi → Privātums → Atrašanās vietas pakalpojumi → Safari vietnes → Lietošanas laikā",members:"Dalībnieki",active:"medībās",wakeNo:"Šis iPhone nevar turēt ekrānu ieslēgtu — atjauniniet iOS",
+  addHome:"Padoms: Kopīgot → “Pievienot sākuma ekrānam”.",onMap:"Kartē",noName:"Bez vārda"}
+};
+const S = localStorage;
+let lang = S.getItem("lang") || ((navigator.language||"en").slice(0,2)==="ru" ? "ru" : (navigator.language||"").startsWith("lv") ? "lv" : "en");
+const t = k => (T[lang]||T.en)[k] || T.en[k] || k;
+function applyTexts(){ document.querySelectorAll("[data-t]").forEach(e => { const k=e.dataset.t; const span=e.querySelector("span[data-t]"); if(!span) e.textContent=t(k); }); document.querySelectorAll("span[data-t]").forEach(e=>e.textContent=t(e.dataset.t)); }
+const $ = id => document.getElementById(id);
+function toast(m, ms=3500){ const el=$("toast"); el.textContent=m; el.style.display="block"; clearTimeout(toast.h); toast.h=setTimeout(()=>el.style.display="none", ms); }
+const esc = s => String(s??"").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+// ---------- state ----------
+const st = {
+  get name(){ return S.getItem("name")||"" }, get role(){ return S.getItem("role")||"hunter" }, get share(){ return S.getItem("share")!=="0" },
+  get cid(){ return S.getItem("cid") }, get cname(){ return S.getItem("cname")||"" },
+  get tracking(){ return S.getItem("tracking")==="1" }, get sStart(){ return +(S.getItem("sStart")||0) }, get org(){ return S.getItem("org")==="1" }, get orgName(){ return S.getItem("orgName")||"" },
+};
+let uid = null;
+const ROLE_COLOR = { hunter:"#FF6A13", beater:"#3FA2FF" };
+
+// ---------- map ----------
+const map = L.map("map", { zoomControl:false, attributionControl:true }).setView([56.95, 24.1], 8);
+const sat = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom:19, attribution:"Esri, Maxar" });
+const osm = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom:19, attribution:"© OpenStreetMap" });
+let layerSat = S.getItem("layer")!=="map"; (layerSat?sat:osm).addTo(map);
+$("bLayer").onclick = () => { layerSat=!layerSat; map.removeLayer(layerSat?osm:sat); (layerSat?sat:osm).addTo(map); S.setItem("layer", layerSat?"sat":"map"); $("bLayer").textContent = t(layerSat?"layerMap":"layerSat"); };
+
+let myPos = null, myMarker = null, myAcc = null, follow = true;
+const myLine = L.polyline(JSON.parse(S.getItem("myTrack")||"[]"), { color:"#FF6A13", weight:4, opacity:.95 }).addTo(map);
+map.on("dragstart", () => follow=false);
+$("bMe").onclick = () => { follow=true; if (myPos) map.setView(myPos, Math.max(map.getZoom(), 16)); else toast(t("noGps")); };
+
+// ---------- location ----------
+let lastPub = 0, lastPubPos = null, watchId = null;
+function startGps(){
+  if (watchId!==null || !navigator.geolocation) return;
+  watchId = navigator.geolocation.watchPosition(onPos, e => { if (e.code===1) toast(t("noGps"), 8000); }, { enableHighAccuracy:true, maximumAge:2000, timeout:30000 });
+}
+function onPos(p){
+  const ll = [p.coords.latitude, p.coords.longitude];
+  myPos = ll;
+  if (!myMarker){ myMarker = L.circleMarker(ll, { radius:9, color:"#fff", weight:3, fillColor:ROLE_COLOR[st.role], fillOpacity:1 }).addTo(map); myAcc = L.circle(ll, { radius:p.coords.accuracy, color:"#fff", weight:1, fillOpacity:.08 }).addTo(map); map.setView(ll, 16); }
+  else { myMarker.setLatLng(ll); myAcc.setLatLng(ll).setRadius(p.coords.accuracy); myMarker.setStyle({ fillColor:ROLE_COLOR[st.role] }); if (follow) map.panTo(ll); }
+  if (!st.tracking || p.coords.accuracy > 80) return;
+  const now = Date.now();
+  const moved = !lastPubPos || map.distance(lastPubPos, ll) > 4;
+  if (now - lastPub < 4000 || !moved) return;
+  lastPub = now; lastPubPos = ll;
+  myLine.addLatLng(ll); const tr = myLine.getLatLngs().map(x=>[+x.lat.toFixed(6), +x.lng.toFixed(6)]); S.setItem("myTrack", JSON.stringify(tr.slice(-5000)));
+  if (uid && st.cid){
+    const ref = doc(db, "collectives", st.cid, "members", uid);
+    setDoc(ref, { lat:ll[0], lon:ll[1], t:now, active:true }, { merge:true }).catch(()=>{});
+    if (st.share) addDoc(collection(ref, "track"), { lat:ll[0], lon:ll[1], t:now }).catch(()=>{});
+  }
+}
+
+// ---------- screen wake lock ----------
+let wake = null, wantWake = S.getItem("wake")==="1";
+async function setWake(on){
+  wantWake = on; S.setItem("wake", on?"1":"0");
+  if (on){ try { wake = await navigator.wakeLock.request("screen"); } catch(e){ wantWake=false; S.setItem("wake","0"); toast(t("wakeNo")); } }
+  else if (wake){ try { await wake.release(); } catch(e){} wake = null; }
+  $("bWake").textContent = t(wantWake?"wakeOn":"wakeOff"); $("bWake").style.color = wantWake ? "var(--blaze)" : "";
+}
+$("bWake").onclick = () => setWake(!wantWake);
+document.addEventListener("visibilitychange", () => { if (document.visibilityState==="visible" && wantWake) setWake(true); });
+
+// ---------- group: members, tracks, session, chat ----------
+let unsub = [], members = {}, memberLayers = {}, trackSubs = {}, sessionStart = 0, chatSeen = +(S.getItem("chatSeen")||0), lastChat = [];
+function clearGroup(){ unsub.forEach(u=>u&&u()); unsub=[]; Object.values(trackSubs).forEach(x=>x.u&&x.u()); trackSubs={};
+  Object.values(memberLayers).forEach(l=>{ map.removeLayer(l.m); l.line && map.removeLayer(l.line); }); memberLayers={}; members={}; }
+function subscribe(){
+  clearGroup(); if (!uid || !st.cid) { updateUi(); return; }
+  const c = st.cid;
+  unsub.push(onSnapshot(collection(db,"collectives",c,"members"), s => {
+    members = {}; s.forEach(d => members[d.id] = d.data());
+    if (!members[uid]) { /* removed from group */ }
+    drawMembers(); updateUi();
+  }, ()=>{}));
+  unsub.push(onSnapshot(doc(db,"collectives",c,"session","current"), s => {
+    if (!s.exists()) return; const x = s.data(); sessionStart = x.active ? (x.start||0) : 0;
+    if (st.tracking && !x.active && (x.start||0) === st.sStart) stopHunt(true);
+    updateUi(); drawMembers();
+  }, ()=>{}));
+  unsub.push(onSnapshot(query(collection(db,"collectives",c,"chat"), orderBy("t"), limitToLast(150)), s => {
+    lastChat = s.docs.map(d=>d.data()); renderChat(); updateUi();
+  }, ()=>{}));
+}
+function drawMembers(){
+  const since = sessionStart || (Date.now() - 6*3600e3);
+  for (const [id, m] of Object.entries(members)){
+    if (id===uid) continue;
+    const show = m.active && m.lat!=null && m.lon!=null;
+    let L_ = memberLayers[id];
+    if (!show){ if (L_){ map.removeLayer(L_.m); L_.line && map.removeLayer(L_.line); delete memberLayers[id]; } if (trackSubs[id]){ trackSubs[id].u(); delete trackSubs[id]; } continue; }
+    const col = ROLE_COLOR[m.role] || ROLE_COLOR.hunter, ll=[m.lat,m.lon];
+    const label = esc(m.name||t("noName"));
+    if (!L_){ L_ = memberLayers[id] = { m: L.circleMarker(ll, { radius:8, color:"#fff", weight:2, fillColor:col, fillOpacity:1 }).bindTooltip(label, { permanent:true, direction:"top", offset:[0,-8], className:"lbl" }).addTo(map) }; }
+    else { L_.m.setLatLng(ll).setStyle({ fillColor:col }); L_.m.setTooltipContent(label); }
+    if (m.share && (!trackSubs[id] || trackSubs[id].since!==since)){
+      trackSubs[id] && trackSubs[id].u();
+      const q = query(collection(db,"collectives",st.cid,"members",id,"track"), where("t",">=",since), orderBy("t"), limitToLast(3000));
+      trackSubs[id] = { since, u: onSnapshot(q, s => { const pts = s.docs.map(d=>[d.data().lat,d.data().lon]); const lay = memberLayers[id]; if (!lay) return;
+        if (!lay.line) lay.line = L.polyline(pts, { color:col, weight:3, opacity:.85, dashArray: m.role==="beater"? null : "6 6" }).addTo(map); else lay.line.setLatLngs(pts); }, ()=>{}) };
+    }
+  }
+}
+function renderChat(){
+  const list = $("chatList"); if (!list) return;
+  list.innerHTML = lastChat.map(m => {
+    const img = m.thumb ? `<img src="data:image/jpeg;base64,${m.thumb.toBase64()}">` : "";
+    const geo = (m.lat!=null && m.lon!=null) ? `<div class="geo" data-ll="${m.lat},${m.lon}">${esc(t("onMap"))}</div>` : "";
+    return `<div class="msg ${m.uid===uid?"me":""}"><b>${esc(m.name)} · ${new Date(m.t).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"})}</b>${esc(m.text)}${img}${geo}</div>`;
+  }).join("");
+  list.querySelectorAll(".geo").forEach(g => g.onclick = () => { const [a,b]=g.dataset.ll.split(",").map(Number); closeSheets(); follow=false; map.setView([a,b], 17); L.circleMarker([a,b],{radius:10,color:"#FF6A13"}).addTo(map); });
+  if ($("shChat").classList.contains("on")) { list.scrollTop = list.scrollHeight; markChatRead(); }
+}
+function markChatRead(){ const last = lastChat.length ? lastChat[lastChat.length-1].t : 0; chatSeen = Math.max(chatSeen, last); S.setItem("chatSeen", chatSeen); updateUi(); }
+
+// ---------- UI state ----------
+function updateUi(){
+  const inGroup = !!st.cid;
+  $("status").firstChild.textContent = (inGroup ? st.cname : t("noGroup")) + " · " + t(st.role);
+  const act = Object.entries(members).filter(([id,m])=>m.active && id!==uid).length;
+  $("status2").textContent = st.tracking ? (t("huntRunning") + (act? " · "+t("members")+": "+(act+1) : "")) : "";
+  $("bHunt").textContent = st.tracking ? (st.org ? t("endHunt") : t("huntRunning")) : t("startHunt");
+  $("bHunt").classList.toggle("hl", st.tracking);
+  $("huntBtn").style.display = st.tracking ? "none" : "flex";
+  const unread = lastChat.filter(m => m.t > chatSeen && m.uid !== uid).length;
+  $("bChat").textContent = unread ? `${t("chat")} (${unread})` : t("chat"); $("bChat").classList.toggle("hl", unread>0);
+  $("bLayer").textContent = t(layerSat?"layerMap":"layerSat");
+  $("bWake").textContent = t(wantWake?"wakeOn":"wakeOff");
+}
+function openSheet(id){ closeSheets(); $(id).classList.add("on"); }
+function closeSheets(){ document.querySelectorAll(".sheet").forEach(s=>s.classList.remove("on")); }
+document.querySelectorAll("[data-close]").forEach(b => b.onclick = closeSheets);
+
+// ---------- profile ----------
+let roleSel = st.role;
+function showProfile(){ $("inLang").value=lang; $("inName").value=st.name; $("inShare").checked=st.share; selRole(st.role); $("scrProfile").classList.add("on"); }
+function selRole(r){ roleSel=r; $("rHunter").classList.toggle("sel", r==="hunter"); $("rBeater").classList.toggle("sel", r==="beater"); }
+$("rHunter").onclick = () => selRole("hunter"); $("rBeater").onclick = () => selRole("beater");
+$("inLang").onchange = () => { lang=$("inLang").value; S.setItem("lang", lang); applyTexts(); updateUi(); };
+$("bSaveProfile").onclick = async () => {
+  S.setItem("name", $("inName").value.trim().slice(0,30)); S.setItem("role", roleSel); S.setItem("share", $("inShare").checked?"1":"0"); S.setItem("lang", lang); S.setItem("profiled","1");
+  $("scrProfile").classList.remove("on"); updateUi(); startGps();
+  if (uid && st.cid) setDoc(doc(db,"collectives",st.cid,"members",uid), { name: st.name||t("noName"), role: st.role, share: st.share }, { merge:true }).catch(()=>{});
+  if (!S.getItem("homeTip")) { S.setItem("homeTip","1"); setTimeout(()=>toast(t("addHome"), 7000), 1200); }
+};
+$("bProfile").onclick = showProfile;
+
+// ---------- join ----------
+async function join(){
+  const code = $("inCode").value.trim().toUpperCase(); if (!code || !uid) return;
+  try {
+    const s = await getDoc(doc(db,"codes",code));
+    if (!s.exists()) { toast(t("badCode")); return; }
+    const { cid, name } = s.data();
+    await setDoc(doc(db,"collectives",cid,"members",uid), { name: st.name||t("noName"), role: st.role, share: st.share, ava:"", guest:true, active:false, t:Date.now() }, { merge:true });
+    await setDoc(doc(db,"users",uid,"memberships",cid), { name: name||"", guest:true });
+    S.setItem("cid", cid); S.setItem("cname", name||code); S.setItem("code", code);
+    closeSheets(); toast(t("joined")+": "+(name||code)); subscribe();
+  } catch(e){ toast(e.message||String(e)); }
+}
+$("bJoin").onclick = join; $("inCode").addEventListener("keydown", e => { if (e.key==="Enter") join(); });
+$("bGroup").onclick = () => {
+  if (!st.cid) { openSheet("shJoin"); return; }
+  $("grpName").textContent = st.cname;
+  $("grpMembers").innerHTML = Object.entries(members).map(([id,m]) => `<div>• ${esc(m.name||t("noName"))} — ${esc(t(m.role||"hunter"))}${m.active?" · <span class=badge>"+esc(t("active"))+"</span>":""}</div>`).join("");
+  openSheet("shGroup");
+};
+$("bOtherCode").onclick = () => openSheet("shJoin");
+$("bLeave").onclick = async () => {
+  if (st.tracking) await stopHunt(false);
+  try { if (uid && st.cid){ await deleteDoc(doc(db,"collectives",st.cid,"members",uid)); await deleteDoc(doc(db,"users",uid,"memberships",st.cid)); } } catch(e){}
+  ["cid","cname","code"].forEach(k=>S.removeItem(k)); closeSheets(); subscribe();
+};
+
+// ---------- hunt ----------
+async function startHunt(){
+  if (!st.cid) { toast(t("needGroup")); openSheet("shJoin"); return; }
+  startGps();
+  const ref = doc(db,"collectives",st.cid,"session","current");
+  const name = st.name || t("noName");
+  let s;
+  try {
+    s = await runTransaction(db, async tr => {
+      const d = await tr.get(ref); const x = d.exists()? d.data() : {};
+      const today = new Date(); today.setHours(0,0,0,0);
+      if (x.active && (x.start||0) >= today.getTime()) return { by:x.by, byName:x.byName||"", start:x.start };
+      const now = Date.now(); tr.set(ref, { active:true, by:uid, byName:name, start:now }); return { by:uid, byName:name, start:now };
+    });
+  } catch(e){ s = { by:uid, byName:name, start:Date.now() }; }
+  S.setItem("sStart", s.start); S.setItem("org", s.by===uid?"1":"0"); S.setItem("orgName", s.byName); S.setItem("tracking","1");
+  myLine.setLatLngs([]); S.setItem("myTrack","[]"); lastPub=0; lastPubPos=null;
+  await setDoc(doc(db,"collectives",st.cid,"members",uid), { active:true, name, role:st.role, share:st.share, session:Date.now(), t:Date.now() }, { merge:true }).catch(()=>{});
+  if (!wantWake) setWake(true);
+  toast(t("started")); updateUi(); armMidnight();
+}
+async function stopHunt(byOrganiser){
+  if (st.org && !byOrganiser && st.cid) setDoc(doc(db,"collectives",st.cid,"session","current"), { active:false, ended:Date.now() }, { merge:true }).catch(()=>{});
+  S.setItem("tracking","0");
+  if (uid && st.cid) setDoc(doc(db,"collectives",st.cid,"members",uid), { active:false }, { merge:true }).catch(()=>{});
+  setWake(false); closeSheets(); toast(t("ended"), 5000); updateUi();
+}
+function armMidnight(){ clearTimeout(armMidnight.h); const m = new Date(); m.setHours(24,0,0,0); armMidnight.h = setTimeout(()=>{ if (st.tracking) stopHunt(false); }, m - Date.now()); }
+function huntClick(){
+  if (!st.tracking) { startHunt(); return; }
+  $("huntInfo").textContent = st.org ? t("youOrganiser") : (t("organiser")+": "+st.orgName+". "+t("onlyOrg"));
+  $("bEnd").style.display = st.org ? "" : "none"; openSheet("shHunt");
+}
+$("bHunt").onclick = huntClick; $("huntBtn").onclick = huntClick; $("bEnd").onclick = () => stopHunt(false);
+
+// ---------- chat ----------
+$("bChat").onclick = () => { if (!st.cid) { toast(t("needGroup")); openSheet("shJoin"); return; } openSheet("shChat"); renderChat(); };
+$("chatForm").onsubmit = async e => {
+  e.preventDefault(); const text = $("inMsg").value.trim(); if (!text || !uid || !st.cid) return;
+  const m = { uid, name: st.name||t("noName"), text, t: Date.now() }; if (myPos){ m.lat=myPos[0]; m.lon=myPos[1]; }
+  $("inMsg").value = ""; try { await addDoc(collection(db,"collectives",st.cid,"chat"), m); } catch(err){ toast(err.message); }
+};
+
+// ---------- start ----------
+applyTexts(); updateUi();
+if (!S.getItem("profiled")) showProfile(); else startGps();
+onAuthStateChanged(auth, u => { if (u) { uid = u.uid; subscribe(); if (st.tracking) { armMidnight(); if (wantWake) setWake(true); } } });
+signInAnonymously(auth).catch(e => toast("Auth: " + (e.code||e.message), 8000));
+// open with ?code=ABC123 to join directly
+const pc = new URLSearchParams(location.search).get("code"); if (pc) { $("inCode").value = pc; setTimeout(()=>openSheet("shJoin"), 600); }
+</script>
+</body>
+</html>

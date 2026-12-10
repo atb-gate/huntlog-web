@@ -94,7 +94,7 @@
   <h1>ATB <b>Hunt Log</b></h1>
   <p class="sub" data-t="webSub"></p>
   <div class="field"><label data-t="lang"></label>
-    <select id="inLang"><option value="en">English</option><option value="lv">Latviešu</option><option value="ru">Русский</option></select></div>
+    <select id="inLang"><option value="en">English</option><option value="lv">Latviešu</option><option value="uk">Українська</option><option value="ru">Русский</option></select></div>
   <div class="field"><label data-t="name"></label><input id="inName" maxlength="30" autocomplete="name"></div>
   <div class="field"><label data-t="role"></label>
     <div class="roles"><button id="rHunter" data-t="hunter"></button><button id="rBeater" data-t="beater"></button></div></div>
@@ -164,6 +164,14 @@ const T = {
   send:"Отпр.",noGroup:"Без группы",joined:"Вы в группе",badCode:"Код не найден",needGroup:"Сначала присоединитесь к охоте по коду",started:"Охота началась — трек пишется",ended:"Охота завершена",
   noGps:"Разрешите геолокацию для Safari: Настройки → Конфиденциальность → Службы геолокации → Сайты Safari → При использовании",members:"Участники",active:"на охоте",wakeNo:"Этот iPhone не умеет держать экран включённым — обновите iOS",
   addHome:"Совет: Поделиться → «На экран Домой», чтобы открывать как приложение.",onMap:"На карте",noName:"Без имени"},
+ uk:{me:"Я",layerSat:"Супутник",layerMap:"Схема",wakeOff:"Екран: авто",wakeOn:"Екран: увімк",group:"Група",startHunt:"Почати полювання",huntRunning:"Триває полювання",endHunt:"Завершити полювання",chat:"Чат",profile:"Профіль",
+  webSub:"Веб-версія для iPhone. Працює разом із застосунком для Android.",lang:"Мова",name:"Ваше ім'я (бачать інші)",role:"Роль",hunter:"Мисливець",beater:"Загонич",share:"Показувати мій трек групі",
+  iphoneNote:"iPhone: трек записується, поки екран увімкнений. Під час полювання увімкніть «Екран: увімк» і не блокуйте телефон (наприклад, у нагрудній кишені).",save:"Зберегти",
+  joinTitle:"Приєднатися до полювання",joinHint:"Введіть код, який організатор бачить у застосунку на Android.",join:"Приєднатися",close:"Закрити",otherCode:"Інший код",leave:"Вийти з групи",
+  huntOn:"Триває полювання",organiser:"Організатор",youOrganiser:"Ви почали це полювання — завершити його можете тільки ви.",onlyOrg:"Завершити полювання може тільки організатор. О 24:00 воно завершиться само.",
+  send:"Надісл.",noGroup:"Без групи",joined:"Ви в групі",badCode:"Код не знайдено",needGroup:"Спершу приєднайтеся до полювання за кодом",started:"Полювання почалося — трек записується",ended:"Полювання завершено",
+  noGps:"Дозвольте геолокацію для Safari: Параметри → Приватність → Служби геолокації → Сайти Safari → Під час використання",members:"Учасники",active:"на полюванні",wakeNo:"Цей iPhone не може тримати екран увімкненим — оновіть iOS",
+  addHome:"Порада: Поділитися → «На початковий екран», щоб відкривати як застосунок.",onMap:"На карті",noName:"Без імені"},
  lv:{me:"Es",layerSat:"Satelīts",layerMap:"Karte",wakeOff:"Ekrāns: auto",wakeOn:"Ekrāns: iesl.",group:"Grupa",startHunt:"Sākt medības",huntRunning:"Notiek medības",endHunt:"Beigt medības",chat:"Čats",profile:"Profils",
   webSub:"Tīmekļa versija iPhone. Darbojas kopā ar Android lietotni.",lang:"Valoda",name:"Jūsu vārds (redz citi)",role:"Loma",hunter:"Mednieks",beater:"Dzinējs",share:"Rādīt manu treku grupai",
   iphoneNote:"iPhone: treks tiek ierakstīts, kamēr ekrāns ir ieslēgts. Medību laikā ieslēdziet “Ekrāns: iesl.” un nebloķējiet tālruni.",save:"Saglabāt",
@@ -174,7 +182,7 @@ const T = {
   addHome:"Padoms: Kopīgot → “Pievienot sākuma ekrānam”.",onMap:"Kartē",noName:"Bez vārda"}
 };
 const S = localStorage;
-let lang = S.getItem("lang") || ((navigator.language||"en").slice(0,2)==="ru" ? "ru" : (navigator.language||"").startsWith("lv") ? "lv" : "en");
+let lang = S.getItem("lang") || (["ru","lv","uk"].includes((navigator.language||"en").slice(0,2)) ? (navigator.language||"en").slice(0,2) : "en");
 const t = k => (T[lang]||T.en)[k] || T.en[k] || k;
 function applyTexts(){ document.querySelectorAll("[data-t]").forEach(e => { const k=e.dataset.t; const span=e.querySelector("span[data-t]"); if(!span) e.textContent=t(k); }); document.querySelectorAll("span[data-t]").forEach(e=>e.textContent=t(e.dataset.t)); }
 const $ = id => document.getElementById(id);

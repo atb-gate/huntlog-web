@@ -213,7 +213,7 @@ const st = {
   get cid(){ return S.getItem("cid") }, get cname(){ return S.getItem("cname")||"" },
   get tracking(){ return S.getItem("tracking")==="1" }, get sStart(){ return +(S.getItem("sStart")||0) }, get org(){ return S.getItem("org")==="1" }, get orgName(){ return S.getItem("orgName")||"" },
 };
-let uid = null;
+let uid = null, pendingCode = null;
 const ROLE_COLOR = { hunter:"#FF6A13", beater:"#3FA2FF" };
 
 // ---------- map ----------
@@ -276,8 +276,10 @@ function subscribe(){
     drawMembers(); updateUi();
   }, ()=>{}));
   unsub.push(onSnapshot(doc(db,"collectives",c,"session","current"), s => {
-    if (!s.exists()) return; const x = s.data(); sessionStart = x.active ? (x.start||0) : 0;
+    if (!s.exists()) return; const x = s.data(); const d0 = new Date(); d0.setHours(0,0,0,0);
+    sessionStart = (x.active && (x.start||0) >= d0.getTime()) ? x.start : 0; // a hunt from an earlier day is over
     if (st.tracking && !x.active && (x.start||0) === st.sStart) stopHunt(true);
+    else if (st.tracking && x.active && (x.start||0) > st.sStart + 60000) { resetLocalHunt(); setWake(false); }
     updateUi(); drawMembers();
   }, ()=>{}));
   unsub.push(onSnapshot(query(collection(db,"collectives",c,"chat"), orderBy("t"), limitToLast(150)), s => {
@@ -288,7 +290,7 @@ function drawMembers(){
   const since = sessionStart || (Date.now() - 6*3600e3);
   for (const [id, m] of Object.entries(members)){
     if (id===uid) continue;
-    const show = m.active && m.lat!=null && m.lon!=null;
+    const show = m.active && m.lat!=null && m.lon!=null && m.t && (Date.now() - m.t) < 12*3600e3; // hide people left "on the hunt" from an old hunt
     let L_ = memberLayers[id];
     if (!show){ if (L_){ map.removeLayer(L_.m); L_.line && map.removeLayer(L_.line); delete memberLayers[id]; } if (trackSubs[id]){ trackSubs[id].u(); delete trackSubs[id]; } continue; }
     const silent = m.t ? Math.floor((Date.now()-m.t)/60000) : 0;
@@ -349,26 +351,39 @@ $("bSaveProfile").onclick = async () => {
 $("bProfile").onclick = showProfile;
 
 // ---------- join ----------
-async function join(){
-  const code = $("inCode").value.trim().toUpperCase(); if (!code || !uid) return;
+// Forget a finished/old hunt on this phone only (does not end the hunt for others).
+function resetLocalHunt(){
+  S.setItem("tracking","0"); S.removeItem("sStart"); S.setItem("org","0"); S.removeItem("orgName");
+  myLine.setLatLngs([]); S.setItem("myTrack","[]"); lastPub=0; lastPubPos=null; sessionStart=0;
+  clearTimeout(armMidnight.h);
+}
+async function join(raw){
+  const code = String(raw ?? $("inCode").value).trim().toUpperCase(); if (!code) return;
+  if (!uid) { pendingCode = code; return; }
   try {
     const s = await getDoc(doc(db,"codes",code));
     if (!s.exists()) { toast(t("badCode")); return; }
     const { cid, name } = s.data();
+    // switching to another group: drop the old hunt on this phone first
+    if (st.cid && st.cid !== cid) {
+      if (st.tracking && uid) setDoc(doc(db,"collectives",st.cid,"members",uid), { active:false }, { merge:true }).catch(()=>{});
+      resetLocalHunt(); setWake(false);
+    }
     await setDoc(doc(db,"collectives",cid,"members",uid), { name: st.name||t("noName"), role: st.role, share: st.share, ava:"", guest:true, active:false, t:Date.now() }, { merge:true });
     await setDoc(doc(db,"users",uid,"memberships",cid), { name: name||"", guest:true });
     S.setItem("cid", cid); S.setItem("cname", name||code); S.setItem("code", code);
     closeSheets(); toast(t("joined")+": "+(name||code)); subscribe();
   } catch(e){ toast(e.message||String(e)); }
 }
-$("bJoin").onclick = join; $("inCode").addEventListener("keydown", e => { if (e.key==="Enter") join(); });
+$("bJoin").onclick = () => join(); $("inCode").addEventListener("keydown", e => { if (e.key==="Enter") join(); });
 $("bGroup").onclick = () => {
   if (!st.cid) { openSheet("shJoin"); return; }
   $("grpName").textContent = st.cname;
   $("grpMembers").innerHTML = Object.entries(members).map(([id,m]) => `<div>• ${esc(m.name||t("noName"))} — ${esc(t(m.role||"hunter"))}${m.active?" · <span class=badge>"+esc(t("active"))+"</span>":""}</div>`).join("");
   openSheet("shGroup");
 };
-$("bOtherCode").onclick = () => openSheet("shJoin");
+$("bOtherCode").onclick = () => { $("inCode").value = ""; openSheet("shJoin"); };
+$("status").onclick = () => $("bGroup").onclick();
 $("bLeave").onclick = async () => {
   if (st.tracking) await stopHunt(false);
   try { if (uid && st.cid){ await deleteDoc(doc(db,"collectives",st.cid,"members",uid)); await deleteDoc(doc(db,"users",uid,"memberships",st.cid)); } } catch(e){}
@@ -421,12 +436,19 @@ $("chatForm").onsubmit = async e => {
 setInterval(() => { if (Object.keys(members).length) drawMembers(); }, 60000);
 
 // ---------- start ----------
+{ const d0 = new Date(); d0.setHours(0,0,0,0); if (st.tracking && st.sStart < d0.getTime()) { S.setItem("tracking","0"); S.setItem("myTrack","[]"); myLine.setLatLngs([]); } }
 applyTexts(); updateUi();
 if (!S.getItem("profiled")) showProfile(); else startGps();
-onAuthStateChanged(auth, u => { if (u) { uid = u.uid; subscribe(); if (st.tracking) { armMidnight(); if (wantWake) setWake(true); } } });
+onAuthStateChanged(auth, u => { if (u) { uid = u.uid; subscribe(); if (st.tracking) { armMidnight(); if (wantWake) setWake(true); }
+  if (pendingCode) { const c = pendingCode; pendingCode = null; if (c !== S.getItem("code")) join(c); } } });
 signInAnonymously(auth).catch(e => toast("Auth: " + (e.code||e.message), 8000));
-// open with ?code=ABC123 to join directly
-const pc = new URLSearchParams(location.search).get("code"); if (pc) { $("inCode").value = pc; setTimeout(()=>openSheet("shJoin"), 600); }
+// open with ?code=ABC123 (or #ABC123) to join that group directly, even if this phone was in another group before
+{ const q = new URLSearchParams(location.search); const pc = (q.get("code") || q.get("c") || location.hash.replace("#","")).trim().toUpperCase();
+  if (/^[A-Z0-9]{4,8}$/.test(pc)) {
+    $("inCode").value = pc;
+    try { history.replaceState(null, "", location.pathname); } catch(e) {}
+    if (pc !== S.getItem("code")) { if (uid) join(pc); else pendingCode = pc; }
+  } }
 </script>
 </body>
 </html>

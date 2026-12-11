@@ -70,6 +70,23 @@
 </style>
 </head>
 <body>
+<script>
+// Free web version stops on this date; afterwards users are sent to Google Play.
+(function(){
+  if (new Date() < new Date(2026, 11, 20)) return;
+  window.__expired = true;
+  var l = (localStorage.getItem("lang") || navigator.language || "en").slice(0,2);
+  var m = {ru:"Срок тестовой версии закончился. Установите ATB Hunt Log из Google Play.",
+           uk:"Термін тестової версії закінчився. Встановіть ATB Hunt Log з Google Play.",
+           lv:"Testa versijas termiņš ir beidzies. Instalējiet ATB Hunt Log no Google Play."}[l]
+          || "This test version has expired. Please install ATB Hunt Log from Google Play.";
+  document.addEventListener("DOMContentLoaded", function(){
+    document.body.innerHTML = '<div style="position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;padding:30px;text-align:center;background:#1b1f1a;color:#fff;font:18px system-ui">'
+      + '<b style="font-size:24px">ATB Hunt Log</b><div>' + m + '</div>'
+      + '<a href="https://play.google.com/store/apps/details?id=lv.atb.huntlog" style="background:#e8742a;color:#fff;padding:14px 24px;border-radius:12px;text-decoration:none">Google Play</a></div>';
+  });
+})();
+</script>
 <div id="map"></div>
 
 <div id="top"><div id="status">ATB Hunt Log<small id="status2"></small></div></div>
@@ -136,6 +153,7 @@
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script type="module">
+if (window.__expired) throw new Error("expired");
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import { initializeFirestore, persistentLocalCache, doc, getDoc, setDoc, addDoc, collection, onSnapshot, query, where, orderBy, limitToLast, runTransaction, deleteDoc }

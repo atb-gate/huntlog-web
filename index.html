@@ -73,7 +73,8 @@
 <script>
 // Free web version stops on this date; afterwards users are sent to Google Play.
 (function(){
-  if (new Date() < new Date(2026, 11, 20)) return;
+  var EXPIRES = null; // e.g. new Date(2026, 11, 20) to switch the expiry back on
+  if (!EXPIRES || new Date() < EXPIRES) return;
   window.__expired = true;
   var l = (localStorage.getItem("lang") || navigator.language || "en").slice(0,2);
   var m = {ru:"Срок тестовой версии закончился. Установите ATB Hunt Log из Google Play.",

@@ -157,7 +157,7 @@
 if (window.__expired) throw new Error("expired");
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import { initializeFirestore, persistentLocalCache, doc, getDoc, setDoc, addDoc, collection, onSnapshot, query, where, orderBy, limitToLast, runTransaction, deleteDoc }
+import { initializeFirestore, persistentLocalCache, doc, getDoc, setDoc, updateDoc, arrayUnion, addDoc, collection, onSnapshot, query, where, orderBy, limitToLast, runTransaction, deleteDoc }
   from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
 const FB = { apiKey: "AIzaSyBkO2eGq6ukX8I7j8ukPIDrs2WhFRKZVUA", authDomain: "atb-hunt-log.firebaseapp.com", projectId: "atb-hunt-log", appId: "1:4604595579:web:b2c65b9bf7fba5996d81de" };
@@ -171,7 +171,7 @@ const T = {
   webSub:"Web version for iPhone. Works together with the Android app.",lang:"Language",name:"Your name (others see it)",role:"Role",hunter:"Hunter",beater:"Beater",share:"Share my track with the group",
   iphoneNote:"iPhone: the track is recorded while the screen is on. Turn on “Screen: on” during the hunt and keep the phone unlocked (e.g. in a chest pocket).",save:"Save",
   joinTitle:"Join a hunt",joinHint:"Enter the code that the organiser shows in the Android app.",join:"Join",close:"Close",otherCode:"Other code",leave:"Leave group",
-  huntOn:"Hunt is running",organiser:"Organiser",youOrganiser:"You started this hunt — only you can end it.",onlyOrg:"Only the organiser can end the hunt. It ends by itself at 24:00.",
+  notStarted:"The hunt has not been started yet. It is created by the hunt leader or drive leader in the app.",notListed:"You are not on the list for this hunt. Ask the leader to mark you.",leaderL:"Leader",youLeader:"You are a leader — you can end the hunt for everyone.",onlyLeader:"The leader can end the hunt. It ends by itself at 24:00.",huntOn:"Hunt is running",organiser:"Organiser",youOrganiser:"You started this hunt — only you can end it.",onlyOrg:"Only the organiser can end the hunt. It ends by itself at 24:00.",
   send:"Send",noGroup:"No group",joined:"Joined",badCode:"Code not found",needGroup:"First join a hunt with a code",started:"Hunt started — the track is being recorded",ended:"The hunt has ended",
   noGps:"Allow location for Safari: Settings → Privacy → Location Services → Safari Websites → While Using",members:"Members",active:"on the hunt",wakeNo:"This iPhone cannot keep the screen on — update iOS",
   addHome:"Tip: Share → “Add to Home Screen” to open it like an app.",onMap:"On the map",noName:"No name"},
@@ -179,7 +179,7 @@ const T = {
   webSub:"Веб-версия для iPhone. Работает вместе с приложением для Android.",lang:"Язык",name:"Ваше имя (видят другие)",role:"Роль",hunter:"Охотник",beater:"Загонщик",share:"Показывать мой трек группе",
   iphoneNote:"iPhone: трек пишется, пока экран включён. Во время охоты включите «Экран: вкл» и не блокируйте телефон (например, в нагрудном кармане).",save:"Сохранить",
   joinTitle:"Присоединиться к охоте",joinHint:"Введите код, который организатор видит в приложении на Android.",join:"Присоединиться",close:"Закрыть",otherCode:"Другой код",leave:"Выйти из группы",
-  huntOn:"Идёт охота",organiser:"Организатор",youOrganiser:"Вы начали эту охоту — закончить её можете только вы.",onlyOrg:"Закончить охоту может только организатор. В 24:00 она закончится сама.",
+  notStarted:"Охота ещё не начата. Её создаёт руководитель охоты или загона в приложении.",notListed:"Вас нет в списке этой охоты. Попросите руководителя отметить вас.",leaderL:"Руководитель",youLeader:"Вы руководитель — закончить охоту для всех можете вы.",onlyLeader:"Закончить охоту может руководитель. В 24:00 она закончится сама.",huntOn:"Идёт охота",organiser:"Организатор",youOrganiser:"Вы начали эту охоту — закончить её можете только вы.",onlyOrg:"Закончить охоту может только организатор. В 24:00 она закончится сама.",
   send:"Отпр.",noGroup:"Без группы",joined:"Вы в группе",badCode:"Код не найден",needGroup:"Сначала присоединитесь к охоте по коду",started:"Охота началась — трек пишется",ended:"Охота завершена",
   noGps:"Разрешите геолокацию для Safari: Настройки → Конфиденциальность → Службы геолокации → Сайты Safari → При использовании",members:"Участники",active:"на охоте",wakeNo:"Этот iPhone не умеет держать экран включённым — обновите iOS",
   addHome:"Совет: Поделиться → «На экран Домой», чтобы открывать как приложение.",onMap:"На карте",noName:"Без имени"},
@@ -187,7 +187,7 @@ const T = {
   webSub:"Веб-версія для iPhone. Працює разом із застосунком для Android.",lang:"Мова",name:"Ваше ім'я (бачать інші)",role:"Роль",hunter:"Мисливець",beater:"Загонич",share:"Показувати мій трек групі",
   iphoneNote:"iPhone: трек записується, поки екран увімкнений. Під час полювання увімкніть «Екран: увімк» і не блокуйте телефон (наприклад, у нагрудній кишені).",save:"Зберегти",
   joinTitle:"Приєднатися до полювання",joinHint:"Введіть код, який організатор бачить у застосунку на Android.",join:"Приєднатися",close:"Закрити",otherCode:"Інший код",leave:"Вийти з групи",
-  huntOn:"Триває полювання",organiser:"Організатор",youOrganiser:"Ви почали це полювання — завершити його можете тільки ви.",onlyOrg:"Завершити полювання може тільки організатор. О 24:00 воно завершиться само.",
+  notStarted:"Полювання ще не розпочато. Його створює керівник полювання або загону в застосунку.",notListed:"Вас немає в списку цього полювання. Попросіть керівника відмітити вас.",leaderL:"Керівник",youLeader:"Ви керівник — завершити полювання для всіх можете ви.",onlyLeader:"Завершити полювання може керівник. О 24:00 воно завершиться само.",huntOn:"Триває полювання",organiser:"Організатор",youOrganiser:"Ви почали це полювання — завершити його можете тільки ви.",onlyOrg:"Завершити полювання може тільки організатор. О 24:00 воно завершиться само.",
   send:"Надісл.",noGroup:"Без групи",joined:"Ви в групі",badCode:"Код не знайдено",needGroup:"Спершу приєднайтеся до полювання за кодом",started:"Полювання почалося — трек записується",ended:"Полювання завершено",
   noGps:"Дозвольте геолокацію для Safari: Параметри → Приватність → Служби геолокації → Сайти Safari → Під час використання",members:"Учасники",active:"на полюванні",wakeNo:"Цей iPhone не може тримати екран увімкненим — оновіть iOS",
   addHome:"Порада: Поділитися → «На початковий екран», щоб відкривати як застосунок.",onMap:"На карті",noName:"Без імені"},
@@ -195,7 +195,7 @@ const T = {
   webSub:"Tīmekļa versija iPhone. Darbojas kopā ar Android lietotni.",lang:"Valoda",name:"Jūsu vārds (redz citi)",role:"Loma",hunter:"Mednieks",beater:"Dzinējs",share:"Rādīt manu treku grupai",
   iphoneNote:"iPhone: treks tiek ierakstīts, kamēr ekrāns ir ieslēgts. Medību laikā ieslēdziet “Ekrāns: iesl.” un nebloķējiet tālruni.",save:"Saglabāt",
   joinTitle:"Pievienoties medībām",joinHint:"Ievadiet kodu, ko organizators redz Android lietotnē.",join:"Pievienoties",close:"Aizvērt",otherCode:"Cits kods",leave:"Iziet no grupas",
-  huntOn:"Notiek medības",organiser:"Organizators",youOrganiser:"Jūs sākāt šīs medības — beigt tās varat tikai jūs.",onlyOrg:"Beigt medības var tikai organizators. Plkst. 24:00 tās beigsies pašas.",
+  notStarted:"Medības vēl nav sāktas. Tās izveido medību vai dzinēju vadītājs lietotnē.",notListed:"Jūs neesat šo medību sarakstā. Palūdziet vadītājam jūs atzīmēt.",leaderL:"Vadītājs",youLeader:"Jūs esat vadītājs — beigt medības visiem varat jūs.",onlyLeader:"Beigt medības var vadītājs. Plkst. 24:00 tās beigsies pašas.",huntOn:"Notiek medības",organiser:"Organizators",youOrganiser:"Jūs sākāt šīs medības — beigt tās varat tikai jūs.",onlyOrg:"Beigt medības var tikai organizators. Plkst. 24:00 tās beigsies pašas.",
   send:"Sūtīt",noGroup:"Bez grupas",joined:"Jūs esat grupā",badCode:"Kods nav atrasts",needGroup:"Vispirms pievienojieties medībām ar kodu",started:"Medības sākušās — treks tiek ierakstīts",ended:"Medības beigušās",
   noGps:"Atļaujiet atrašanās vietu Safari: Iestatījumi → Privātums → Atrašanās vietas pakalpojumi → Safari vietnes → Lietošanas laikā",members:"Dalībnieki",active:"medībās",wakeNo:"Šis iPhone nevar turēt ekrānu ieslēgtu — atjauniniet iOS",
   addHome:"Padoms: Kopīgot → “Pievienot sākuma ekrānam”.",onMap:"Kartē",noName:"Bez vārda"}
@@ -279,6 +279,8 @@ function subscribe(){
   unsub.push(onSnapshot(doc(db,"collectives",c,"session","current"), s => {
     if (!s.exists()) return; const x = s.data(); const d0 = new Date(); d0.setHours(0,0,0,0);
     sessionStart = (x.active && (x.start||0) >= d0.getTime()) ? x.start : 0; // a hunt from an earlier day is over
+    curSession = x;
+    if (st.tracking && (x.start||0) === st.sStart && x.active) { S.setItem("org", isLeader(x)?"1":"0"); S.setItem("orgName", leadersOf(x)); }
     if (st.tracking && !x.active && (x.start||0) === st.sStart) stopHunt(true);
     else if (st.tracking && x.active && (x.start||0) > st.sStart + 60000) { resetLocalHunt(); setWake(false); }
     updateUi(); drawMembers();
@@ -392,23 +394,29 @@ $("bLeave").onclick = async () => {
 };
 
 // ---------- hunt ----------
+let curSession = null;
+function leadersOf(x){ return [x.leaderName, x.driveName].filter(Boolean).join(", ") || x.byName || ""; }
+function isLeader(x){ return !!uid && (uid===x.leader || uid===x.drive || (!x.roster && uid===x.by)); }
 async function startHunt(){
   if (!st.cid) { toast(t("needGroup")); openSheet("shJoin"); return; }
-  startGps();
   const ref = doc(db,"collectives",st.cid,"session","current");
   const name = st.name || t("noName");
-  let s;
-  try {
-    s = await runTransaction(db, async tr => {
-      const d = await tr.get(ref); const x = d.exists()? d.data() : {};
-      const today = new Date(); today.setHours(0,0,0,0);
-      if (x.active && (x.start||0) >= today.getTime()) return { by:x.by, byName:x.byName||"", start:x.start };
-      const now = Date.now(); tr.set(ref, { active:true, by:uid, byName:name, start:now }); return { by:uid, byName:name, start:now };
-    });
-  } catch(e){ s = { by:uid, byName:name, start:Date.now() }; }
-  S.setItem("sStart", s.start); S.setItem("org", s.by===uid?"1":"0"); S.setItem("orgName", s.byName); S.setItem("tracking","1");
+  let x = null;
+  try { const d = await getDoc(ref); if (d.exists()) x = d.data(); } catch(e){}
+  const today = new Date(); today.setHours(0,0,0,0);
+  const active = x && x.active && (x.start||0) >= today.getTime();
+  if (!active) { toast(t("notStarted"), 7000); return; }          // only a leader (in the app) creates the hunt
+  if (x.roster && !x.roster.includes(uid)) {
+    const me = members[uid];
+    if (!me || me.guest) { try { await updateDoc(ref, { roster: arrayUnion(uid) }); } catch(e){} }   // came by the invitation code
+    else { toast(t("notListed"), 7000); return; }
+  }
+  startGps();
+  // pressing «Start hunt» = consent: tracking and sharing switch on
+  S.setItem("share","1");
+  S.setItem("sStart", x.start); S.setItem("org", isLeader(x)?"1":"0"); S.setItem("orgName", leadersOf(x)); S.setItem("tracking","1");
   myLine.setLatLngs([]); S.setItem("myTrack","[]"); lastPub=0; lastPubPos=null;
-  await setDoc(doc(db,"collectives",st.cid,"members",uid), { active:true, name, role:st.role, share:st.share, session:Date.now(), t:Date.now() }, { merge:true }).catch(()=>{});
+  await setDoc(doc(db,"collectives",st.cid,"members",uid), { active:true, name, role:st.role, share:true, session:Date.now(), t:Date.now() }, { merge:true }).catch(()=>{});
   if (!wantWake) setWake(true);
   toast(t("started")); updateUi(); armMidnight();
 }
@@ -421,7 +429,7 @@ async function stopHunt(byOrganiser){
 function armMidnight(){ clearTimeout(armMidnight.h); const m = new Date(); m.setHours(24,0,0,0); armMidnight.h = setTimeout(()=>{ if (st.tracking) stopHunt(false); }, m - Date.now()); }
 function huntClick(){
   if (!st.tracking) { startHunt(); return; }
-  $("huntInfo").textContent = st.org ? t("youOrganiser") : (t("organiser")+": "+st.orgName+". "+t("onlyOrg"));
+  $("huntInfo").textContent = st.org ? t("youLeader") : (t("leaderL")+": "+st.orgName+". "+t("onlyLeader"));
   $("bEnd").style.display = st.org ? "" : "none"; openSheet("shHunt");
 }
 $("bHunt").onclick = huntClick; $("huntBtn").onclick = huntClick; $("bEnd").onclick = () => stopHunt(false);
